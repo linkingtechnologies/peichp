@@ -78,6 +78,22 @@ fi
 # Download source files from GitHub using wget
 wget -O temp/src.zip "https://github.com/linkingtechnologies/peichp/archive/refs/heads/main.zip" || { echo "Error downloading source files"; exit 1; }
 
+# Enable OPcache independently of Composer requirements
+sed -i -E \
+  's/^[[:space:]]*;[[:space:]]*zend_extension[[:space:]]*=[[:space:]]*opcache[[:space:]]*$/zend_extension=opcache/' \
+  "$PHP_INI"
+
+# Add the directive if it is missing
+if ! grep -Eq '^[[:space:]]*zend_extension[[:space:]]*=[[:space:]]*opcache[[:space:]]*$' "$PHP_INI"; then
+  printf '\nzend_extension=opcache\n' >> "$PHP_INI"
+fi
+
+# Enable OPcache
+sed -i -E \
+  's/^[[:space:]]*;?[[:space:]]*opcache\.enable[[:space:]]*=.*/opcache.enable=1/' \
+  "$PHP_INI"
+
+echo "Enabled Zend OPcache."
 # Extract the downloaded source files
 if [ -z "$NGINX_VERSION" ]; then
   echo "[Embedded PHP]"
