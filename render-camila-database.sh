@@ -48,9 +48,11 @@ trap 'rm -f -- "$tmp"' EXIT
             cat "$SCRIPT_DIR/templates/database/sqlite.php"
             printf '}\n' ;;
         custom)
-            # Hex prevents PHP/sed injection, even with quotes, backslashes or &.
-            hex=$(printf '%s' "$DB_DSN" | od -An -v -tx1 | tr -d ' \n')
-            sed "s/%%DB_DSN_HEX%%/$hex/g" "$SCRIPT_DIR/templates/database/custom.php" ;;
+            # Kept readable so it can be edited on the server. Escape it for a PHP
+            # single-quoted string; the quoted replacement keeps & and \ literal.
+            escaped=$(printf '%s' "$DB_DSN" | sed -e 's/\\/\\\\/g' -e "s/'/\\\\'/g")
+            fragment=$(<"$SCRIPT_DIR/templates/database/custom.php")
+            printf '%s\n' "${fragment//'%%DB_DSN%%'/"$escaped"}" ;;
         *) cat "$SCRIPT_DIR/templates/database/$profile.php" ;;
     esac
 } > "$tmp"

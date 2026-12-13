@@ -177,8 +177,8 @@ ignores that environment variable. `DB_ENGINE=postgresql` uses a runtime
 `DATABASE_URL` (or an explicit `postgres9://` DSN); `DB_ENGINE=custom` uses the
 supplied `DB_DSN`. A nonempty legacy DSN selects `custom` automatically. The
 positional DSN takes precedence over the environment variable when supplied.
-Keep credentials out of Git and logs; the explicit DSN is encoded, **not**
-encrypted, in the private instance config. Protect the entire `app/<id>/var/`
+Keep credentials out of Git and logs. The explicit DSN is written in **plain
+text** to `app/<id>/var/database-config.inc.php`, where it can be edited. Protect the entire `app/<id>/var/`
 from web access and restrict filesystem access to the application runtime.
 
 For safety and compatibility with existing remote packaging, all app/plugin

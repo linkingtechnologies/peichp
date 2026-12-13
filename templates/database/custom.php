@@ -1,2 +1,2 @@
-// Explicit DSN supplied at packaging time; encoding is not encryption.
-$dsn = hex2bin('%%DB_DSN_HEX%%');
+// Database connection string (plain text): edit this line to change server or credentials.
+$dsn = '%%DB_DSN%%';
