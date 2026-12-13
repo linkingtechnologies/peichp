@@ -69,7 +69,12 @@ fi
 echo "php.exe found in: $PHP_PATH"
 
 "$PHP_PATH" cli.php init-plugin "$PLUGIN" "$LANG" || exit 1
-"$PHP_PATH" cli.php generate-plugin-docs "$PLUGIN" "$LANG" || exit 1
+# Not every plugin ships an ODT manual: generate the HTML docs only when it exists.
+if [ -f "plugins/$PLUGIN/docs/$LANG/manual.odt" ]; then
+    "$PHP_PATH" cli.php generate-plugin-docs "$PLUGIN" "$LANG" || exit 1
+else
+    echo "No manual.odt for plugin $PLUGIN ($LANG): skipping docs generation."
+fi
 
 # Return to the initial directory
 cd "$INITIAL_DIR"
