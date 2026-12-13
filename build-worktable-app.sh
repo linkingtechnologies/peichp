@@ -1,8 +1,8 @@
 #!/bin/bash
 
 #Last supported version
-PHP_VERSION="8.3.36-1"
-NGINX_VERSION="1.30.6"
+PHP_VERSION="8.3.37"
+NGINX_VERSION="1.30.9"
 
 TEMPLATE_NAME="worktable-sqlite-en"
 
