@@ -1,1 +1,4 @@
 *.sh text eol=lf
+# Read by shell scripts (sed matches whole lines), so checkout must keep LF.
+templates/database/*.php text eol=lf
+templates/scaffolding/** text=auto eol=lf

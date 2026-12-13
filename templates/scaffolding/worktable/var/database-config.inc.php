@@ -1,0 +1,2 @@
+<?php
+%%DATABASE_CONFIG%%

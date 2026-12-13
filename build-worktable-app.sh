@@ -4,7 +4,7 @@
 PHP_VERSION="8.3.37"
 NGINX_VERSION="1.30.9"
 
-TEMPLATE_NAME="worktable-sqlite-en"
+TEMPLATE_NAME="worktable"
 
 # Set security options to stop the script in case of an error
 set -e
@@ -24,7 +24,7 @@ main() {
 	DEFAULT_APP_TITLE="A WorkTable App"
 	DEFAULT_APP_GROUP="Camila"
 	DEFAULT_PLUGIN_NAMES=""
-	DEFAULT_DB_DSN=""
+	DEFAULT_DB_DSN="${DB_DSN:-}"
 
 	# Get or prompt BUILD_TYPE
 	BUILD_TYPE="${1:-}"
@@ -54,6 +54,11 @@ main() {
 		DB_DSN=$(prompt_with_default 'Enter DB_DSN (optional)' "$DEFAULT_DB_DSN")
 	fi
 
+	# Validate database selection before preparing the runtime.
+	export DB_DSN
+	./render-camila-database.sh --validate
+	[[ "$LOCALE" == it || "$LOCALE" == en ]] || { echo "Invalid locale" >&2; exit 1; }
+	[[ "$APP_ID" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] || { echo "Invalid APP_ID" >&2; exit 1; }
 	# Export variables
 	export BUILD_TYPE
 	export APP_ID
@@ -132,7 +137,9 @@ fi
 	cleanup_vendor_dir
 
 	echo "Installing Camila App..."
-	./install-camila-app.sh $BUILD_HTML_PATH $APP_ID $TEMPLATE_NAME $LOCALE
+	# build/ may survive between runs (KEEP_BUILD_DIR), and the installer refuses to overwrite an app.
+	rm -rf -- "$BUILD_HTML_PATH/app/${APP_ID:?}"
+	PEICHP_STAGING_DB=1 ./install-camila-app.sh "$BUILD_HTML_PATH" "$APP_ID" "$TEMPLATE_NAME" "$LOCALE"
 
 	if [ "${#PLUGIN_ARRAY[@]}" -eq 0 ]; then
 		echo "No plugins specified — skipping plugin installation."
@@ -173,10 +180,10 @@ fi
 	./set-camila-app-config-var.sh $BUILD_HTML_PATH $APP_ID CAMILA_APPLICATION_TITLE "$APP_TITLE" $LOCALE
 	./set-camila-app-config-var.sh $BUILD_HTML_PATH $APP_ID CAMILA_APPLICATION_GROUP "$APP_GROUP" $LOCALE
 
-	if [[ -n "$DB_DSN" ]]; then
-		./set-camila-app-config-var.sh $BUILD_HTML_PATH $APP_ID CAMILA_DB_DSN "$DB_DSN" $LOCALE
-		./set-camila-app-config-var.sh $BUILD_HTML_PATH $APP_ID CAMILA_AUTH_DSN "$DB_DSN" $LOCALE
-	fi
+	# All initialization above runs against a disposable SQLite database.
+	# Activate the deployment profile only after initialization/configuration;
+	# packaging must never reset a live database supplied by the caller.
+	./render-camila-database.sh "$BUILD_HTML_PATH/app/$APP_ID"
 
 	# Prepare the temp directory for ZIP packaging
 	TEMP_DIR="/tmp/${APP_ID}-$(date +%Y-%m-%d)"

@@ -68,8 +68,8 @@ fi
 
 echo "php.exe found in: $PHP_PATH"
 
-$PHP_PATH cli.php init-plugin $PLUGIN $LANG
-$PHP_PATH cli.php generate-plugin-docs $PLUGIN $LANG
+"$PHP_PATH" cli.php init-plugin "$PLUGIN" "$LANG" || exit 1
+"$PHP_PATH" cli.php generate-plugin-docs "$PLUGIN" "$LANG" || exit 1
 
 # Return to the initial directory
 cd "$INITIAL_DIR"

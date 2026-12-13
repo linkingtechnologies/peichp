@@ -6,6 +6,13 @@ This repository contains multiple Bash scripts that automate the creation, confi
 
 **https://github.com/linkingtechnologies/camila-php-framework**
 
+For the Camila PHP Framework, this repository is the application builder and
+packager. It prepares a PHP runtime, downloads the framework, creates a
+WorkTable application from the bundled scaffold, installs and initializes its
+plugins, configures the database, and packages the result for Windows, Linux,
+Docker or a remote server. The framework and the plugins live in their own
+repositories and are downloaded at build time.
+
 Some scripts target Windows (using downloadable PHP builds and optional Nginx), others build self-contained environments on Linux by compiling components from source, and one orchestrates the full build of the WorkTable application.
 
 While examples often reference WSL (Windows Subsystem for Linux), any modern Linux environment can run these scripts.
@@ -35,6 +42,35 @@ While examples often reference WSL (Windows Subsystem for Linux), any modern Lin
 - **build-worktable-app.sh**  
   Builds the WorkTable application, orchestrating the complete Camila-based build pipeline.
 
+### Ready-made application builds
+
+These call `build-worktable-app.sh` with preset arguments:
+
+| Script | Build type | App ID | Locale |
+| --- | --- | --- | --- |
+| `build-worktable-en.sh` | `win-local-nginx` | `worktable` | `en` |
+| `build-docker-worktable-en.sh` | `docker-nginx` | `worktable` | `en` |
+| `build-win-segreteria-campo.sh` | `win-local-nginx` | `segreteriacampo` | `it` |
+| `build-linux-segreteria-campo.sh` | `linux-local-nginx` | `segreteriacampo` | `it` |
+| `build-docker-segreteria-campo-it.sh` | `docker-nginx` | `segreteriacampo` | `it` |
+| `build-remote-segreteria-campo.sh` | `remote` | `segreteriacampo` | `it` |
+| `build-win-preaccreditamenti.sh` | `win-local-nginx` | `preaccreditamenti` | `it` |
+| `build-remote-preaccreditamenti.sh` | `remote` | `preaccreditamenti` | `it` |
+
+The two `remote` scripts contain a placeholder `DB_DSN`: set the real one before
+building, and do not commit it.
+
+### Helper scripts
+
+Used by `build-worktable-app.sh`:
+
+- `install-camila-framework.sh`, `install-camila-app.sh`,
+  `install-camila-app-plugin.sh`: copy the framework, the scaffold and the plugins.
+- `init-camila-app.sh`, `init-camila-app-plugin.sh`: initialize them.
+- `set-camila-app-config-var.sh`, `render-camila-database.sh`: write the
+  application and database configuration.
+- `php-cleanup.sh`: removes unneeded files from the PHP distribution.
+
 ---
 
 ## Script: build-win-local-php-server.sh
@@ -50,7 +86,7 @@ The script downloads PHP (Windows binaries), optionally downloads Nginx (Windows
 
 ### Arguments
 - **php_version** (required)  
-  PHP version to download, e.g. `8.3.28`.
+  PHP version to download, e.g. `8.3.37`.
 
 - **lang** (optional, default: `en`)  
   Supported: `en`, `it`.
@@ -74,7 +110,7 @@ Unlike the Windows version, Linux builds compile PHP and optionally Nginx from s
 
 ### Arguments
 - **php_version** (required)  
-  PHP version to compile, e.g. `8.3.28`.
+  PHP version to compile, e.g. `8.3.37`.
 
 - **lang** (optional, default: `en`)  
   Supported: `en`, `it`.
@@ -89,7 +125,7 @@ Unlike the Windows version, Linux builds compile PHP and optionally Nginx from s
 
 ### Purpose  
 Builds the WorkTable application based on the **Camila PHP Framework**.  
-The script performs the entire build workflow: validates commands, prepares server, installs framework, installs template, installs/init plugins, sets config vars, packages output.
+The script performs the entire build workflow: validates commands, prepares server, installs framework, copies the bundled WorkTable scaffold, installs/init plugins, sets config vars, packages output.
 
 ### Usage
 ```bash
@@ -98,7 +134,7 @@ The script performs the entire build workflow: validates commands, prepares serv
 
 ### Arguments (summary)
 
-- **BUILD_TYPE**: `win-local-php`, `win-local-nginx`, `linux-local-php`, `linux-local-nginx`, `remote`
+- **BUILD_TYPE**: `win-local-php`, `win-local-nginx` (default), `linux-local-php`, `linux-local-nginx`, `remote`, `docker-nginx`
 - **APP_ID**: default `worktable`
 - **LOCALE**: `en`, `it`
 - **APP_NAME**
@@ -108,7 +144,62 @@ The script performs the entire build workflow: validates commands, prepares serv
   Example:  
   For repo `camila-php-framework-app-plugin-example`, plugin name is:  
   `example`
-- **DB_DSN**
+- **DB_DSN**: optional explicit ADOdb deployment DSN (same for application and authentication).
+
+### Unified WorkTable scaffold
+
+The single scaffold is now bundled under `templates/scaffolding/worktable/`.
+No external WorkTable template repository is downloaded. `install-camila-app.sh`
+accepts `worktable` and the old `worktable-sqlite-it` / `worktable-sqlite-en`
+names as aliases; the explicit locale selects the language. Existing destination
+applications are not overwritten. Dotfiles and binary assets are copied intact.
+
+The `%%...%%` placeholders are resolved in generated configuration files, not in
+all application source files. Bulma is fixed. The following environment flags
+are independent of the language, accept only `true` or `false`, and default to
+`true`: `UUID_ENABLED`, `SPECIAL_ICON_ENABLED`, `SELECTED_ICON_ENABLED`,
+`IMPORT_ENABLED`. The default locale of the main builder remains `en`.
+
+Examples (existing positional arguments remain unchanged):
+
+```bash
+./build-worktable-app.sh linux-local-nginx worktable it
+UUID_ENABLED=false ./build-worktable-app.sh linux-local-nginx worktable en
+DB_ENGINE=sqlite ./build-worktable-app.sh docker-nginx worktable en
+DB_ENGINE=postgresql ./build-worktable-app.sh remote worktable en
+```
+
+Database profiles are stored under `templates/database/` and rendered into
+`var/database-config.inc.php`. SQLite uses a runtime-relative path. With no
+`DB_ENGINE` and no `DB_DSN`, the default is SQLite, preserving the historic
+`DATABASE_URL` PostgreSQL override (`auto`). Explicit `DB_ENGINE=sqlite`
+ignores that environment variable. `DB_ENGINE=postgresql` uses a runtime
+`DATABASE_URL` (or an explicit `postgres9://` DSN); `DB_ENGINE=custom` uses the
+supplied `DB_DSN`. A nonempty legacy DSN selects `custom` automatically. The
+positional DSN takes precedence over the environment variable when supplied.
+Keep credentials out of Git and logs; the explicit DSN is encoded, **not**
+encrypted, in the private instance config. Protect the entire `app/<id>/var/`
+from web access and restrict filesystem access to the application runtime.
+
+For safety and compatibility with existing remote packaging, all app/plugin
+initialization during the build uses a freshly staged SQLite database, even if
+`DATABASE_URL` is present. The final deployment profile is activated after
+initialization. Packaging does not initialize or reset an external database.
+External database schema setup is a separate deployment operation; use a new,
+empty authorized database. The legacy remote install flow is unchanged (do not
+expose its installer publicly). GrugletDB is **not yet implemented**; selecting
+it fails explicitly, pending integration and qualification.
+
+Run offline scaffold tests with Bash and PHP CLI:
+
+```bash
+bash tests/test-scaffolding.sh
+```
+
+These tests exercise rendering, locale/flags, DSN round-tripping, staging,
+file preservation and syntax; they do not download Camila or start a web server.
+Full application, database and plugin tests are required before archiving the
+old repositories. See `templates/scaffolding/PROVENANCE.md` for source provenance.
 
 ---
 
@@ -132,7 +223,7 @@ chmod +x *.sh
 
 ## 4. Build server (Linux recommended)
 ```bash
-./build-linux-local-php-server.sh 8.3.28 en
+./build-linux-local-php-server.sh 8.3.37 en
 ```
 
 ## 5. Run server
@@ -157,15 +248,12 @@ http://localhost:8080
 
 ### Common to Windows & Linux build scripts
 
-- PHP extensions required by the Camila Framework are auto-enabled, detected from:  
-  https://github.com/linkingtechnologies/camila-php-framework/blob/master/composer.json
-
 - Both scripts override `php.ini` with fixed values:
   - `error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_NOTICE & ~E_WARNING`
   - `display_errors = On`
   - `max_execution_time = 900`
   - `max_input_vars = 100000`
-  - `extension_dir = "ext"`
+  - `extension_dir` (see the platform sections below)
   - `upload_max_filesize = 10M`
   - `date.timezone = "Europe/London"`
   - `memory_limit = 256M`
@@ -173,9 +261,35 @@ http://localhost:8080
 ### Windows-specific
 - Uses `RunHiddenConsole.exe`  
 - PHP and Nginx downloaded as **binaries**
+- `extension_dir = "ext"`
+- PHP extensions required by the Camila Framework are auto-enabled, detected from:  
+  https://github.com/linkingtechnologies/camila-php-framework/blob/master/composer.json
 
 ### Linux-specific
 - PHP and Nginx **compiled from source**
+- `extension_dir` points to the compiled extensions directory
+- Extensions are those compiled into the build; they are not enabled from `composer.json`
+
+#### PHP extensions on Linux
+
+Extensions are chosen by the `./configure` options in
+`build-linux-local-php-server.sh` and built into the PHP binary, so no
+`extension=` line is needed in `php.ini`:
+
+- `mbstring`, `exif`, `gd` (with JPEG and FreeType)
+- `mysqli`, `pdo_mysql`, `pdo_sqlite`, `sqlite3`
+- `xsl`, `zlib`, `curl`, `openssl`, `zip`
+- PHP's default extensions, such as `fileinfo`
+
+To add an extension, add its `./configure` option and the development package it
+needs to the `apt-get install` list. An existing binary of the same PHP version
+in `build/` is reused, so delete `build/` to recompile.
+
+Limitations:
+
+- `pgsql` is not compiled, so the `DB_ENGINE=postgresql` profile does not work
+  with Linux or Docker builds.
+- OPcache is not enabled (the Windows script enables it).
 
 ---
 
