@@ -41,7 +41,10 @@ define('CAMILA_DB_DSN', $dsn);
 define('CAMILA_AUTH_DSN', $dsn);
 unset($dsn);
 
-define('CAMILA_API_DB_ADODB', false);
+// A database profile may already have switched the API to ADOdb.
+if (!defined('CAMILA_API_DB_ADODB')) {
+    define('CAMILA_API_DB_ADODB', false);
+}
 
 define('CAMILA_MFA_ENABLED', false);
 

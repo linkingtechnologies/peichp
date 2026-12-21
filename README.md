@@ -54,6 +54,7 @@ These call `build-worktable-app.sh` with preset arguments:
 | `build-linux-segreteria-campo.sh` | `linux-local-nginx` | `segreteriacampo` | `it` |
 | `build-docker-segreteria-campo-it.sh` | `docker-nginx` | `segreteriacampo` | `it` |
 | `build-remote-segreteria-campo.sh` | `remote` | `segreteriacampo` | `it` |
+| `build-win-segreteria-campo-grugletdb.sh` | `win-local-nginx` | `segreteriacampo` | `it` |
 | `build-win-preaccreditamenti.sh` | `win-local-nginx` | `preaccreditamenti` | `it` |
 | `build-remote-preaccreditamenti.sh` | `remote` | `preaccreditamenti` | `it` |
 
@@ -187,8 +188,24 @@ initialization during the build uses a freshly staged SQLite database, even if
 initialization. Packaging does not initialize or reset an external database.
 External database schema setup is a separate deployment operation; use a new,
 empty authorized database. The legacy remote install flow is unchanged (do not
-expose its installer publicly). GrugletDB is **not yet implemented**; selecting
-it fails explicitly, pending integration and qualification.
+expose its installer publicly).
+
+#### GrugletDB (experimental)
+
+[GrugletDB](https://github.com/linkingtechnologies/grugletdb) is an embedded
+database in alpha: **use synthetic data only**, never real personal data.
+
+```bash
+./build-win-segreteria-campo-grugletdb.sh
+```
+
+- Set by `DB_ENGINE=grugletdb`, without a DSN, only for `win-local-*` builds.
+  GrugletDB itself supports Windows for development only.
+- The runtime comes with the framework's `vendor/`; the data lives in
+  `app/<id>/var/db/grugletdb/`.
+- The application is initialized directly on GrugletDB, and the CRUD API goes
+  through ADOdb.
+- The package name ends in `-grugletdb`, so the SQLite package is kept.
 
 Run offline scaffold tests with Bash and PHP CLI:
 

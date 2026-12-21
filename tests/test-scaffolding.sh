@@ -57,9 +57,19 @@ expect_fail "$ROOT/install-camila-app.sh" "$TMP" invalid worktable fr
 expect_fail "$ROOT/install-camila-app.sh" "$TMP" ../escape worktable en
 expect_fail env UI_KIT=bootstrap3 "$ROOT/install-camila-app.sh" "$TMP" invalid worktable en
 expect_fail env UUID_ENABLED=invalid "$ROOT/install-camila-app.sh" "$TMP" invalid worktable en
-expect_fail env DB_ENGINE=grugletdb "$ROOT/install-camila-app.sh" "$TMP" invalid worktable en
+expect_fail env DB_ENGINE=grugletdb DB_DSN="$dsn" "$ROOT/install-camila-app.sh" "$TMP" invalid worktable en
 expect_fail env DB_ENGINE=sqlite DB_DSN="$dsn" "$ROOT/install-camila-app.sh" "$TMP" invalid worktable en
 expect_fail env DB_ENGINE=custom "$ROOT/install-camila-app.sh" "$TMP" invalid worktable en
 check test ! -e "$TMP/app/invalid"
+# GrugletDB: used in place also while staging, API through ADOdb. Empty stubs stand
+# in for ADOdb and the driver, which the profile loads from vendor/.
+mkdir -p "$TMP/gr/vendor/adodb/adodb-php" "$TMP/gr/vendor/linkingtechnologies/grugletdb/drivers/adodb"
+echo '<?php' > "$TMP/gr/vendor/adodb/adodb-php/adodb.inc.php"
+echo '<?php' > "$TMP/gr/vendor/linkingtechnologies/grugletdb/drivers/adodb/register.php"
+PEICHP_STAGING_DB=1 DB_ENGINE=grugletdb "$ROOT/install-camila-app.sh" "$TMP/gr" demo worktable en
+app="$TMP/gr/app/demo"
+gdsn=$(php -r 'echo "grugletdb://".str_replace("+","%20",urlencode(realpath($argv[1]."/var")."/db/grugletdb"));' "$app")
+assert_config "$app" en true "$gdsn"
+check test "$(cd "$app" && php -r '$_SERVER["SCRIPT_URI"]="http://localhost/index.php"; require "var/config.php"; var_export(CAMILA_API_DB_ADODB);')" = true
 for f in "$ROOT/"*.sh; do bash -n "$f"; done
 printf 'PASS: scaffold, locale, defaults, flags, database profiles, staging, assets, PHP/Bash syntax and invalid inputs.\n'

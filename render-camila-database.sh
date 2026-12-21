@@ -19,8 +19,8 @@ resolve_profile() {
                 engine=custom
             fi ;;
         custom) [[ "$dsn" =~ ^[a-zA-Z][a-zA-Z0-9_]*://.+$ ]] || fail 'Custom DB_DSN must be a nonempty ADOdb DSN.' ;;
-        grugletdb) fail 'GrugletDB is not yet supported; driver and application qualification are pending.' ;;
-        *) fail 'Unsupported DB_ENGINE. Use sqlite, postgresql, auto or custom.' ;;
+        grugletdb) [[ -z "$dsn" ]] || fail 'DB_DSN conflicts with DB_ENGINE=grugletdb.' ;;
+        *) fail 'Unsupported DB_ENGINE. Use sqlite, postgresql, grugletdb, auto or custom.' ;;
     esac
     printf '%s\n' "$engine"
 }
@@ -31,7 +31,8 @@ if [[ ${1:-} == --validate && $# == 1 ]]; then exit 0; fi
 app=$1
 if [[ $# == 2 ]]; then
     [[ $2 == --staging ]] || fail 'Invalid rendering mode.'
-    profile=sqlite
+    # No external server is involved: GrugletDB is initialized in place.
+    [[ "$profile" == grugletdb ]] || profile=sqlite
 fi
 [[ -d "$app/var" ]] || fail 'Application var directory does not exist.'
 target="$app/var/database-config.inc.php"
