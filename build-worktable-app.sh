@@ -1,7 +1,7 @@
 #!/bin/bash
 
 #Last supported version
-PHP_VERSION="8.3.37"
+PHP_VERSION="8.3.38"
 NGINX_VERSION="1.30.9"
 
 TEMPLATE_NAME="worktable"
