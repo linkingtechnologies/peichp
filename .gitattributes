@@ -4,3 +4,4 @@ templates/database/*.php text eol=lf
 templates/scaffolding/** text=auto eol=lf
 # Copied as they are into the Linux package.
 templates/linux/** text=auto eol=lf
+templates/docker/** text=auto eol=lf

@@ -167,6 +167,14 @@ builds and tests it in GitHub Actions, on Debian 12.
 
 ---
 
+## Docker image from a Linux package
+
+`templates/docker/Dockerfile` makes an image of a `linux-local-nginx` package
+without compiling again; its first lines show the commands. Only `app/<id>/var`
+is a volume, so updating the image updates the code and keeps the data.
+
+---
+
 ## Script: build-worktable-app.sh
 
 ### Purpose  
