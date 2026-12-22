@@ -42,24 +42,47 @@ While examples often reference WSL (Windows Subsystem for Linux), any modern Lin
 - **build-worktable-app.sh**  
   Builds the WorkTable application, orchestrating the complete Camila-based build pipeline.
 
-### Ready-made application builds
+### Application builds
 
-These call `build-worktable-app.sh` with preset arguments:
+`build-app.sh <profile_file|plugin_name> <build_type>` builds an application from a profile
+kept in the repository of its plugin, so peichp holds nothing specific to one
+application. With a plugin name, the profile is `.peichp/app.env` of the plugin
+cloned next to peichp or, without a clone, of its `main` branch on GitHub:
 
-| Script | Build type | App ID | Locale |
-| --- | --- | --- | --- |
-| `build-worktable-en.sh` | `win-local-nginx` | `worktable` | `en` |
-| `build-docker-worktable-en.sh` | `docker-nginx` | `worktable` | `en` |
-| `build-win-segreteria-campo.sh` | `win-local-nginx` | `segreteriacampo` | `it` |
-| `build-linux-segreteria-campo.sh` | `linux-local-nginx` | `segreteriacampo` | `it` |
-| `build-docker-segreteria-campo-it.sh` | `docker-nginx` | `segreteriacampo` | `it` |
-| `build-remote-segreteria-campo.sh` | `remote` | `segreteriacampo` | `it` |
-| `build-win-segreteria-campo-grugletdb.sh` | `win-local-nginx` | `segreteriacampo` | `it` |
-| `build-win-preaccreditamenti.sh` | `win-local-nginx` | `preaccreditamenti` | `it` |
-| `build-remote-preaccreditamenti.sh` | `remote` | `preaccreditamenti` | `it` |
+```bash
+./build-app.sh segreteria-campo win-local-nginx
+```
 
-The two `remote` scripts contain a placeholder `DB_DSN`: set the real one before
-building, and do not commit it.
+These shortcuts do the same:
+
+| Script | Plugin | Build type |
+| --- | --- | --- |
+| `build-win-segreteria-campo.sh` | `segreteria-campo` | `win-local-nginx` |
+| `build-linux-segreteria-campo.sh` | `segreteria-campo` | `linux-local-nginx` |
+| `build-docker-segreteria-campo-it.sh` | `segreteria-campo` | `docker-nginx` |
+| `build-remote-segreteria-campo.sh` | `segreteria-campo` | `remote` |
+| `build-win-grugletdb-segreteria-campo.sh` | `segreteria-campo` | `win-local-nginx`, GrugletDB |
+| `build-linux-grugletdb-segreteria-campo.sh` | `segreteria-campo` | `linux-local-nginx`, GrugletDB |
+| `build-win-preaccreditamenti.sh` | `preaccreditamenti` | `win-local-nginx` |
+| `build-remote-preaccreditamenti.sh` | `preaccreditamenti` | `remote` |
+
+A profile is a shell fragment (it is executed: use only trusted files):
+
+```bash
+APP_ID=myapp
+LOCALE=it
+APP_NAME="My application"
+APP_TITLE="My application"
+APP_GROUP="My group"
+PLUGIN_NAMES="worktable,my-plugin"
+REMOTE_DB_DSN=mysql://user:password@host:port/database   # only for the remote build type
+```
+
+`DB_ENGINE` and `DB_DSN` are read from the environment, as with
+`build-worktable-app.sh`. Keep real credentials out of the profile and out of Git.
+
+`build-worktable-en.sh` and `build-docker-worktable-en.sh` build the plain
+WorkTable application, without a profile.
 
 ### Helper scripts
 
@@ -124,23 +147,23 @@ Unlike the Windows version, Linux builds compile PHP and optionally Nginx from s
 
 ## Linux package
 
-The package built by `build-linux-segreteria-campo.sh` runs from any folder on
+A `linux-local-nginx` package runs from any folder on
 x86-64 Linux with a glibc at least as recent as the build machine's:
 
 ```bash
-mkdir segreteriacampo
-tar -xzf segreteriacampo-linux-local-nginx-*.tar.gz -C segreteriacampo
-cd segreteriacampo
-./avvia_server_8080.sh
+mkdir <app_id>
+tar -xzf <app_id>-linux-local-nginx-*.tar.gz -C <app_id>
+cd <app_id>
+./start_server_8080.sh   # avvia_server_8080.sh with locale it
 ```
 
 Run it as a normal user, not with `sudo`, so the application can write its data.
 The package ships its own shared libraries, including OpenSSL and libcurl: they
 get security updates only when the package is rebuilt.
 
-It is built in GitHub Actions by the
-[segreteria-campo plugin](https://github.com/linkingtechnologies/camila-php-framework-app-plugin-segreteria-campo),
-on Debian 12.
+The workflow of the
+[segreteria-campo plugin](https://github.com/linkingtechnologies/camila-php-framework-app-plugin-segreteria-campo)
+builds and tests it in GitHub Actions, on Debian 12.
 
 ---
 
@@ -218,16 +241,18 @@ expose its installer publicly).
 database in alpha: **use synthetic data only**, never real personal data.
 
 ```bash
-./build-win-segreteria-campo-grugletdb.sh
+./build-win-grugletdb-segreteria-campo.sh
+./build-linux-grugletdb-segreteria-campo.sh
 ```
 
-- Set by `DB_ENGINE=grugletdb`, without a DSN, only for `win-local-*` builds.
-  GrugletDB itself supports Windows for development only.
+- Set by `DB_ENGINE=grugletdb`, without a DSN, only for `win-local-*` and
+  `linux-local-*` builds. See GrugletDB's README for what each platform
+  guarantees.
 - The runtime comes with the framework's `vendor/`; the data lives in
   `app/<id>/var/db/grugletdb/`.
 - The application is initialized directly on GrugletDB, and the CRUD API goes
   through ADOdb.
-- The package name ends in `-grugletdb`, so the SQLite package is kept.
+- The package name has `-grugletdb` before the date, so the SQLite package is kept.
 
 Run offline scaffold tests with Bash and PHP CLI:
 

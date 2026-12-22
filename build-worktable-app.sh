@@ -57,9 +57,9 @@ main() {
 	# Validate database selection before preparing the runtime.
 	export DB_DSN
 	./render-camila-database.sh --validate
-	# The database is initialized during the build; only Windows packages are covered so far.
-	if [[ "${DB_ENGINE:-}" == grugletdb && "$BUILD_TYPE" != win-local-* ]]; then
-		echo "DB_ENGINE=grugletdb is supported only by win-local-* builds" >&2; exit 1
+	# The database is initialized during the build; only local packages are covered so far.
+	if [[ "${DB_ENGINE:-}" == grugletdb && "$BUILD_TYPE" != win-local-* && "$BUILD_TYPE" != linux-local-* ]]; then
+		echo "DB_ENGINE=grugletdb is supported only by win-local-* and linux-local-* builds" >&2; exit 1
 	fi
 	[[ "$LOCALE" == it || "$LOCALE" == en ]] || { echo "Invalid locale" >&2; exit 1; }
 	[[ "$APP_ID" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] || { echo "Invalid APP_ID" >&2; exit 1; }
@@ -121,7 +121,7 @@ main() {
 	PACKAGE_SUFFIX=""
 	[[ "${DB_ENGINE:-}" != grugletdb ]] || PACKAGE_SUFFIX="-grugletdb"
 	ZIP_FILE="${APP_ID}-${BUILD_TYPE}${PACKAGE_SUFFIX}-$(date +%Y-%m-%d).zip"
-	TAR_FILE="${APP_ID}-${BUILD_TYPE}-$(date +%Y-%m-%d).tar.gz"
+	TAR_FILE="${APP_ID}-${BUILD_TYPE}${PACKAGE_SUFFIX}-$(date +%Y-%m-%d).tar.gz"
 
 	# Execute the required commands
 echo "Building local PHP server..."
