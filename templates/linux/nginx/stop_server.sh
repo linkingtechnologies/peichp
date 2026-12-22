@@ -64,14 +64,6 @@ else
     echo "No nginx processes found for this project."
 fi
 
-########################################################################
-# Stop PHP embedded server (if any)
-########################################################################
-
-echo "Stopping PHP embedded server..."
-
-pkill -f php
-
 echo
 echo "Done."
 exit 0

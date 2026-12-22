@@ -137,6 +137,11 @@ fi
 	echo "Cleaning up PHP build..."
 	./php-cleanup.sh $BUILD_PHP_PATH
 
+	# Make the Linux PHP command line load the same php.ini as the server.
+	if [[ "$BUILD_TYPE" == linux-* || "$BUILD_TYPE" == "docker-nginx" ]]; then
+		export PHPRC="$(pwd)/$BUILD_PHP_PATH"
+	fi
+
 	echo "Installing Camila Framework..."
 	./install-camila-framework.sh $BUILD_HTML_PATH
 
@@ -237,7 +242,7 @@ else
 	cd "${TEMP_DIR}"
 
 	if [[ "$BUILD_TYPE" == "win-local-php" || "$BUILD_TYPE" == "win-local-nginx" ]] ||
-		grep -qi "microsoft" /proc/version 2>/dev/null; then
+		{ [[ "$BUILD_TYPE" != linux-* ]] && grep -qi "microsoft" /proc/version 2>/dev/null; }; then
 
 		# Create the ZIP archive with APP_ID as the root directory inside temp
 		echo "Creating ZIP archive: $ZIP_FILE"

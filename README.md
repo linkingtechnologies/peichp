@@ -122,6 +122,28 @@ Unlike the Windows version, Linux builds compile PHP and optionally Nginx from s
 
 ---
 
+## Linux package
+
+The package built by `build-linux-segreteria-campo.sh` runs from any folder on
+x86-64 Linux with a glibc at least as recent as the build machine's:
+
+```bash
+mkdir segreteriacampo
+tar -xzf segreteriacampo-linux-local-nginx-*.tar.gz -C segreteriacampo
+cd segreteriacampo
+./avvia_server_8080.sh
+```
+
+Run it as a normal user, not with `sudo`, so the application can write its data.
+The package ships its own shared libraries, including OpenSSL and libcurl: they
+get security updates only when the package is rebuilt.
+
+It is built in GitHub Actions by the
+[segreteria-campo plugin](https://github.com/linkingtechnologies/camila-php-framework-app-plugin-segreteria-campo),
+on Debian 12.
+
+---
+
 ## Script: build-worktable-app.sh
 
 ### Purpose  

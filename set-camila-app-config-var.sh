@@ -26,7 +26,7 @@ cd "$CAMILA_BASE_DIR/app/$APPDIR" || { echo "Failed to enter application directo
 
 echo "Changed directory to $(pwd)"
 
-if grep -qi microsoft /proc/version 2>/dev/null; then
+if grep -qi microsoft /proc/version 2>/dev/null && [ ! -x ../../../php/bin/php ]; then
     echo "Environment detected: WSL"
     PHP_BASENAME="php.exe"
 

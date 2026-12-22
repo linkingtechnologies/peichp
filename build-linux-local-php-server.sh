@@ -67,8 +67,13 @@ build_php_from_source() {
 	# Install build dependencies (Ubuntu/Debian)
 	if command -v apt-get >/dev/null 2>&1; then
 		echo ">>> Installing PHP build dependencies via apt-get..."
-		sudo apt-get update
-		sudo apt-get install -y \
+		local SUDO=""
+		if command -v sudo >/dev/null 2>&1 && [ "$EUID" -ne 0 ]; then
+			SUDO="sudo"
+		fi
+
+		$SUDO apt-get update
+		$SUDO apt-get install -y \
 			build-essential \
 			pkg-config \
 			autoconf \
@@ -256,6 +261,26 @@ build_nginx_from_source() {
 	echo ">>> Nginx $NGINX_VERSION build completed."
 }
 
+# Copy the shared libraries the binaries need next to them, so the package runs
+# on a machine without the development packages. glibc stays out: the target
+# must provide one at least as recent as the build machine's.
+bundle_shared_libs() {
+	local DEST="$1"
+	shift
+	mkdir -p "$DEST"
+	local BIN LIB
+	for BIN in "$@"; do
+		[ -x "$BIN" ] || continue
+		while read -r LIB; do
+			case "$(basename "$LIB")" in
+				libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|ld-linux*) continue ;;
+			esac
+			cp -L "$LIB" "$DEST/"
+		done < <(ldd "$BIN" | awk '$2 == "=>" && $3 ~ /^\// { print $3 }')
+	done
+	echo ">>> Bundled $(find "$DEST" -type f | wc -l) shared libraries into $DEST"
+}
+
 # Check if required commands are installed
 REQUIRED_COMMANDS=("wget" "unzip" "sed" "jq")
 for cmd in "${REQUIRED_COMMANDS[@]}"; do
@@ -332,22 +357,19 @@ build_php_from_source "$PHP_VERSION" "$PHP_PREFIX"
 PHP_INI="$PHP_PREFIX/php.ini"
 
 # -----------------------------------------
-# Download source files from GitHub using wget
+# Apply the templates of this checkout
 # -----------------------------------------
-wget -O "$SCRIPT_DIR/temp/src.zip" "https://github.com/linkingtechnologies/peichp/archive/refs/heads/main.zip" || {
-	echo "Error downloading source files"
-	exit 1
-}
-
 if [ -z "$NGINX_VERSION" ]; then
 	echo "[Embedded PHP]"
-	unzip -o "$SCRIPT_DIR/temp/src.zip" 'peichp-main/templates/linux/embedded/*' -d "$SCRIPT_DIR/temp"
-	cp -rf "$SCRIPT_DIR/temp/peichp-main/templates/linux/embedded/"* "$SCRIPT_DIR/build/"
+	cp -rf "$SCRIPT_DIR/templates/linux/embedded/"* "$SCRIPT_DIR/build/"
+	LIB_DIR="$SCRIPT_DIR/build/lib"
 else
 	echo "[Nginx+PHP]"
-	unzip -o "$SCRIPT_DIR/temp/src.zip" 'peichp-main/templates/linux/nginx/*' -d "$SCRIPT_DIR/temp"
-	cp -rf "$SCRIPT_DIR/temp/peichp-main/templates/linux/nginx/"* "$SCRIPT_DIR/build/"
+	cp -rf "$SCRIPT_DIR/templates/linux/nginx/"* "$SCRIPT_DIR/build/"
+	LIB_DIR="$SCRIPT_DIR/build/nginx/lib"
 fi
+
+bundle_shared_libs "$LIB_DIR" "$PHP_PREFIX/bin/php" "$PHP_PREFIX/sbin/php-fpm" "$SCRIPT_DIR/build/nginx/sbin/nginx"
 
 rm -f "$SCRIPT_DIR/build/nginx/html/index.html" 2>/dev/null || true
 
