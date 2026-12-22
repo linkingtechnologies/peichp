@@ -48,6 +48,57 @@ check_existing_build() {
 	fi
 }
 
+# Translate the ext-* requirements of composer.json into ./configure options and
+# development packages. An extension without a rule here stops the build.
+resolve_php_extensions() {
+	local COMPOSER_JSON="$1"
+	# Always needed: build tools, PHP's default XML and SQLite support, zlib.
+	PHP_PACKAGES=(build-essential pkg-config autoconf bison re2c libxml2-dev libsqlite3-dev zlib1g-dev)
+	PHP_CONFIGURE_EXT=(--with-zlib)
+	PHP_EXTENSIONS="$(jq -r '.require | keys[] | select(startswith("ext-")) | ltrimstr("ext-")' "$COMPOSER_JSON")"
+	if [ -z "$PHP_EXTENSIONS" ]; then
+		echo "Error: no PHP extensions found in $COMPOSER_JSON" >&2
+		exit 1
+	fi
+
+	local EXT
+	for EXT in $PHP_EXTENSIONS; do
+		case "$EXT" in
+			curl) PHP_CONFIGURE_EXT+=(--with-curl); PHP_PACKAGES+=(libcurl4-openssl-dev) ;;
+			exif) PHP_CONFIGURE_EXT+=(--enable-exif) ;;
+			fileinfo) ;; # enabled by default
+			gd) PHP_CONFIGURE_EXT+=(--enable-gd --with-jpeg --with-freetype); PHP_PACKAGES+=(libpng-dev libjpeg-dev libfreetype6-dev) ;;
+			mbstring) PHP_CONFIGURE_EXT+=(--enable-mbstring); PHP_PACKAGES+=(libonig-dev) ;;
+			mysqli) PHP_CONFIGURE_EXT+=(--with-mysqli) ;;
+			openssl) PHP_CONFIGURE_EXT+=(--with-openssl); PHP_PACKAGES+=(libssl-dev) ;;
+			pdo_mysql) PHP_CONFIGURE_EXT+=(--with-pdo-mysql) ;;
+			pdo_sqlite) PHP_CONFIGURE_EXT+=(--with-pdo-sqlite) ;;
+			sqlite3) PHP_CONFIGURE_EXT+=(--with-sqlite3) ;;
+			xsl) PHP_CONFIGURE_EXT+=(--with-xsl); PHP_PACKAGES+=(libxslt-dev) ;;
+			zip) PHP_CONFIGURE_EXT+=(--with-zip); PHP_PACKAGES+=(libzip-dev) ;;
+			*)
+				echo "Error: composer.json requires ext-$EXT: add a rule for it in resolve_php_extensions()" >&2
+				exit 1
+				;;
+		esac
+	done
+}
+
+# Fail if the binary (also a reused one) lacks a required extension.
+check_php_extensions() {
+	local MODULES EXT MISSING=""
+	MODULES="$("$1" -n -m)"
+	for EXT in $PHP_EXTENSIONS; do
+		grep -qix "$EXT" <<<"$MODULES" || MISSING="$MISSING $EXT"
+	done
+	if [ -n "$MISSING" ]; then
+		echo "Error: PHP lacks these extensions required by composer.json:$MISSING" >&2
+		echo "Delete the build directory to recompile." >&2
+		exit 1
+	fi
+	echo ">>> All extensions required by composer.json are present."
+}
+
 build_php_from_source() {
 	local PHP_VERSION="$1"
 	local PREFIX="$2"
@@ -73,23 +124,7 @@ build_php_from_source() {
 		fi
 
 		$SUDO apt-get update
-		$SUDO apt-get install -y \
-			build-essential \
-			pkg-config \
-			autoconf \
-			bison \
-			re2c \
-			libxml2-dev \
-			libsqlite3-dev \
-			libssl-dev \
-			libcurl4-openssl-dev \
-			libzip-dev \
-			zlib1g-dev \
-			libonig-dev \
-			libjpeg-dev \
-			libpng-dev \
-			libfreetype6-dev \
-			libxslt-dev
+		$SUDO apt-get install -y "${PHP_PACKAGES[@]}"
 	else
 		echo "Warning: apt-get not found. Make sure all build deps are installed manually."
 	fi
@@ -121,20 +156,7 @@ build_php_from_source() {
 		--enable-cli \
 		--enable-fpm \
 		--disable-cgi \
-		--enable-mbstring \
-		--enable-exif \
-		--enable-gd \
-		--with-jpeg \
-		--with-freetype \
-		--with-xsl \
-		--with-zlib \
-		--with-curl \
-		--with-openssl \
-		--with-pdo-mysql \
-		--with-mysqli \
-		--with-pdo-sqlite \
-		--with-sqlite3 \
-		--with-zip
+		"${PHP_CONFIGURE_EXT[@]}"
 
 	echo ">>> Building PHP..."
 	local JOBS=1
@@ -323,6 +345,7 @@ mkdir -p "$SCRIPT_DIR/temp"
 
 # Download the composer.json file using wget
 wget -q -O "${COMPOSER_JSON}" "$COMPOSER_URL"
+resolve_php_extensions "$COMPOSER_JSON"
 
 if [ -z "$NGINX_VERSION" ]; then
 	echo "Using PHP built-in server. Skipping Nginx build."
@@ -352,6 +375,7 @@ fi
 
 # Build PHP into the chosen prefix (with reuse if already built)
 build_php_from_source "$PHP_VERSION" "$PHP_PREFIX"
+check_php_extensions "$PHP_PREFIX/bin/php"
 
 # Path to php.ini in our local PHP build
 PHP_INI="$PHP_PREFIX/php.ini"
@@ -372,23 +396,6 @@ fi
 bundle_shared_libs "$LIB_DIR" "$PHP_PREFIX/bin/php" "$PHP_PREFIX/sbin/php-fpm" "$SCRIPT_DIR/build/nginx/sbin/nginx"
 
 rm -f "$SCRIPT_DIR/build/nginx/html/index.html" 2>/dev/null || true
-
-# -----------------------------------------
-# Extract required PHP extensions from composer.json
-# Skipping this step for Linux build 
-# -----------------------------------------
-#EXTENSIONS=$(jq -r '.require | keys[]' "$COMPOSER_JSON" | grep '^ext-' | sed 's/^ext-//')
-
-# Check if any PHP extensions were found
-#if [ -z "$EXTENSIONS" ]; then
-#	echo "No PHP extensions found in composer.json."
-#else
-#	echo "Enabling required PHP extensions in php.ini..."
-#	for ext in $EXTENSIONS; do
-#		sed -i "s/;extension=$ext/extension=$ext/g" "$PHP_INI" || true
-#		echo "Enabled PHP extension: $ext (if present in php.ini)"
-#	done
-#fi
 
 echo "Applying php.ini tweaks..."
 

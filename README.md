@@ -307,22 +307,19 @@ http://localhost:8080
 ### Linux-specific
 - PHP and Nginx **compiled from source**
 - `extension_dir` points to the compiled extensions directory
-- Extensions are those compiled into the build; they are not enabled from `composer.json`
+- Extensions are compiled into the build, following the `composer.json` of the framework
 
 #### PHP extensions on Linux
 
-Extensions are chosen by the `./configure` options in
-`build-linux-local-php-server.sh` and built into the PHP binary, so no
-`extension=` line is needed in `php.ini`:
+The `ext-*` requirements of the framework's `composer.json` decide the
+`./configure` options and the development packages, so no `extension=` line is
+needed in `php.ini`. `zlib` is always added, and PHP's default extensions stay
+enabled.
 
-- `mbstring`, `exif`, `gd` (with JPEG and FreeType)
-- `mysqli`, `pdo_mysql`, `pdo_sqlite`, `sqlite3`
-- `xsl`, `zlib`, `curl`, `openssl`, `zip`
-- PHP's default extensions, such as `fileinfo`
-
-To add an extension, add its `./configure` option and the development package it
-needs to the `apt-get install` list. An existing binary of the same PHP version
-in `build/` is reused, so delete `build/` to recompile.
+A requirement without a rule in `resolve_php_extensions()`
+(`build-linux-local-php-server.sh`) stops the build: add the rule there. After
+compiling, the script checks `php -m` against the list. An existing binary of
+the same PHP version in `build/` is reused, so delete `build/` to recompile.
 
 Limitations:
 
