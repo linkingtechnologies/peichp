@@ -89,6 +89,8 @@ define('CAMILA_SESSION_DURATION', 90*24*60*60);
 define('CAMILA_CHALLENGE_LOGIN', false);
 define('CAMILA_USERNAME_LOGIN', true);
 define('CAMILA_PASSWORD_LENGTH', 30);
+// wrong passwords before sign-in is locked for 15 minutes; 0 turns the limit off
+define('CAMILA_LOGIN_MAX_FAILS', 10);
 define('CAMILA_ENCRYPT_PASSWORD', false);
 define('CAMILA_USER_CAN_CHANGE_PWD', true);
 
