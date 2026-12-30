@@ -197,6 +197,9 @@ fi
 	# packaging must never reset a live database supplied by the caller.
 	./render-camila-database.sh "$BUILD_HTML_PATH/app/$APP_ID"
 
+	# Installing the sheets leaves a lock file each: the application makes its own.
+	rm -f -- "$BUILD_HTML_PATH/app/${APP_ID:?}/var/worktables/"*.lock
+
 	# Prepare the temp directory for ZIP packaging
 	TEMP_DIR="/tmp/${APP_ID}-$(date +%Y-%m-%d)"
 	PWD_DIR="$(pwd)"
